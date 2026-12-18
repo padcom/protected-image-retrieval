@@ -13,7 +13,7 @@ intercepts them and adds the token.
         │  no token
         ▼
 service worker (client/public/sw.js)
-        │  adds "token: abcd1234"
+        │  asks the page for the token and adds it as a "token" header
         ▼
 Vite dev server, proxies /files (client/vite.config.js)
         │
@@ -67,9 +67,9 @@ If you change it, update the proxy in `client/vite.config.js` too.
 
 | Path | Purpose |
 |---|---|
-| `public/sw.js` | The service worker: adds the token to same-origin GET requests under `/files/` |
-| `src/service-worker.js` | Registers the worker and waits until it controls the page |
-| `src/main.js` | Starts the worker, then mounts the app |
+| `public/sw.js` | The service worker: asks the page for the token and adds it to same-origin GET requests under `/files/` |
+| `src/service-worker.js` | Registers the worker, waits until it controls the page and answers its token requests |
+| `src/main.js` | Holds the token, starts the worker, then mounts the app |
 | `src/App.vue` | Displays the image |
 | `vite.config.js` | Proxies `/files` to the server, which avoids CORS in development |
 
@@ -77,6 +77,10 @@ If you change it, update the proxy in `client/vite.config.js` too.
 
 - **The app mounts only after the worker controls the page.** Otherwise the first
   image request would go out without the token.
+- **The worker asks the page for the token on every request** instead of storing
+  it. The browser may stop an idle worker at any time, which clears its variables.
+  Opening a `/files/` URL in a blank tab therefore gives a 401: there is no page
+  to ask.
 - **The worker sends a new request** instead of forwarding the original. `<img>`
   requests use `no-cors` mode, which drops custom headers.
 - **A hard reload (Shift+reload) bypasses service workers.** The client detects
@@ -88,7 +92,7 @@ If you change it, update the proxy in `client/vite.config.js` too.
 ## Limitations
 
 - The token is a fixed value, set in both `server/index.js` and
-  `client/public/sw.js`. Anyone who opens the page can read it, so this is not real
+  `client/src/main.js`. Anyone who opens the page can read it, so this is not real
   access control. That would need per-user credentials, such as an `HttpOnly`
   session cookie or short-lived tokens.
 - The `/files` proxy exists only in the Vite dev server. In production, serve the

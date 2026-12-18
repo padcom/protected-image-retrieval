@@ -8,12 +8,23 @@ function waitForController(timeout) {
   })
 }
 
+// Answers the service worker whenever it needs the token for a request
+function provideToken(getToken) {
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'get-token') event.ports[0].postMessage(getToken())
+  })
+  navigator.serviceWorker.startMessages()
+}
+
 // Resolves once the service worker controls this page, so that
-// image requests made after that point carry the token
-export async function startServiceWorker() {
+// image requests made after that point carry the token.
+// getToken is called for every protected request and returns the current token.
+export async function startServiceWorker(getToken) {
   if (!navigator.serviceWorker) {
     throw new Error('Service workers need HTTPS or localhost')
   }
+
+  provideToken(getToken)
 
   await navigator.serviceWorker.register('/sw.js')
   await navigator.serviceWorker.ready
